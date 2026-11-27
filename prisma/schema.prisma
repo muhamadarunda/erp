@@ -1,0 +1,213 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   // ADMIN, PPIC, PURCHASING, WAREHOUSE, OPERATOR, QC, MANAGEMENT
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  requestedPRs          PurchaseRequest[]      @relation("PRRequestedBy")
+  approvedPRs           PurchaseRequest[]      @relation("PRApprovedBy")
+  goodsReceipts         GoodsReceipt[]
+  createdOrders         ProductionOrder[]
+  productionLogs        ProductionLog[]
+  qualityInspections    QualityInspection[]
+  inventoryTransactions InventoryTransaction[]
+}
+
+model Supplier {
+  id            String   @id @default(cuid())
+  supplierCode  String   @unique
+  name          String
+  contactPerson String
+  phone         String
+  email         String
+  address       String
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  purchaseRequests PurchaseRequest[]
+}
+
+model Item {
+  id           String   @id @default(cuid())
+  sku          String   @unique
+  name         String
+  type         String   // RAW_MATERIAL, FINISHED_GOOD
+  unit         String   // KG, PCS, etc.
+  minimumStock Float    @default(0)
+  currentStock Float    @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  bomAsProduct              BOMItem[]                 @relation("BOMProduct")
+  bomAsMaterial             BOMItem[]                 @relation("BOMMaterial")
+  purchaseRequestItems      PurchaseRequestItem[]
+  goodsReceiptItems         GoodsReceiptItem[]
+  productionOrders          ProductionOrder[]
+  productionOrderMaterials  ProductionOrderMaterial[]
+  inventoryTransactions     InventoryTransaction[]
+}
+
+model BOMItem {
+  id              String   @id @default(cuid())
+  productId       String
+  materialId      String
+  quantityPerUnit Float
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  product  Item @relation("BOMProduct", fields: [productId], references: [id])
+  material Item @relation("BOMMaterial", fields: [materialId], references: [id])
+
+  @@unique([productId, materialId])
+}
+
+model PurchaseRequest {
+  id                String   @id @default(cuid())
+  requestNumber     String   @unique
+  supplierId        String?
+  productionOrderId String?
+  requestedById     String
+  approvedById      String?
+  status            String   // DRAFT, SUBMITTED, APPROVED, REJECTED, PARTIALLY_RECEIVED, RECEIVED, CANCELLED
+  notes             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  supplier        Supplier?             @relation(fields: [supplierId], references: [id])
+  productionOrder ProductionOrder?      @relation(fields: [productionOrderId], references: [id])
+  requestedBy     User                  @relation("PRRequestedBy", fields: [requestedById], references: [id])
+  approvedBy      User?                 @relation("PRApprovedBy", fields: [approvedById], references: [id])
+  items           PurchaseRequestItem[]
+  goodsReceipts   GoodsReceipt[]
+}
+
+model PurchaseRequestItem {
+  id                String @id @default(cuid())
+  purchaseRequestId String
+  itemId            String
+  requestedQuantity Float
+  receivedQuantity  Float  @default(0)
+
+  purchaseRequest   PurchaseRequest    @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+  item              Item               @relation(fields: [itemId], references: [id])
+  goodsReceiptItems GoodsReceiptItem[]
+}
+
+model GoodsReceipt {
+  id                String   @id @default(cuid())
+  receiptNumber     String   @unique
+  purchaseRequestId String
+  receivedById      String
+  supplierReference String?
+  notes             String?
+  createdAt         DateTime @default(now())
+
+  purchaseRequest PurchaseRequest    @relation(fields: [purchaseRequestId], references: [id])
+  receivedBy      User               @relation(fields: [receivedById], references: [id])
+  items           GoodsReceiptItem[]
+}
+
+model GoodsReceiptItem {
+  id                    String @id @default(cuid())
+  goodsReceiptId        String
+  purchaseRequestItemId String
+  itemId                String
+  quantity              Float
+
+  goodsReceipt        GoodsReceipt        @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  purchaseRequestItem PurchaseRequestItem @relation(fields: [purchaseRequestItemId], references: [id])
+  item                Item                @relation(fields: [itemId], references: [id])
+}
+
+model ProductionOrder {
+  id              String   @id @default(cuid())
+  orderNumber     String   @unique
+  productId       String
+  plannedQuantity Float
+  dueDate         DateTime
+  status          String   // WAITING_MATERIAL, READY, IN_PROGRESS, WAITING_QC, COMPLETED, CANCELLED
+  createdById     String
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  product            Item                      @relation(fields: [productId], references: [id])
+  createdBy          User                      @relation(fields: [createdById], references: [id])
+  materials          ProductionOrderMaterial[]
+  productionLogs     ProductionLog[]
+  qualityInspections QualityInspection[]
+  purchaseRequests   PurchaseRequest[]
+}
+
+model ProductionOrderMaterial {
+  id                      String @id @default(cuid())
+  productionOrderId       String
+  materialId              String
+  quantityPerUnitSnapshot Float
+  requiredQuantity        Float
+  issuedQuantity          Float  @default(0)
+
+  productionOrder ProductionOrder @relation(fields: [productionOrderId], references: [id], onDelete: Cascade)
+  material        Item            @relation(fields: [materialId], references: [id])
+
+  @@unique([productionOrderId, materialId])
+}
+
+model ProductionLog {
+  id                String   @id @default(cuid())
+  productionOrderId String
+  quantityProduced  Float
+  defectQuantity    Float    @default(0)
+  productionDate    DateTime @default(now())
+  notes             String?
+  loggedById        String
+  createdAt         DateTime @default(now())
+
+  productionOrder ProductionOrder @relation(fields: [productionOrderId], references: [id], onDelete: Cascade)
+  loggedBy        User            @relation(fields: [loggedById], references: [id])
+}
+
+model QualityInspection {
+  id                String   @id @default(cuid())
+  productionOrderId String
+  inspectedQuantity Float
+  passedQuantity    Float
+  rejectedQuantity  Float
+  notes             String?
+  inspectedById     String
+  createdAt         DateTime @default(now())
+
+  productionOrder ProductionOrder @relation(fields: [productionOrderId], references: [id], onDelete: Cascade)
+  inspectedBy     User            @relation(fields: [inspectedById], references: [id])
+}
+
+model InventoryTransaction {
+  id              String   @id @default(cuid())
+  itemId          String
+  transactionType String   // OPENING, RECEIPT, ISSUE, FINISHED_GOODS_RECEIPT, ADJUSTMENT
+  quantity        Float
+  balanceAfter    Float
+  referenceType   String?
+  referenceId     String?
+  notes           String?
+  createdById     String
+  createdAt       DateTime @default(now())
+
+  item      Item @relation(fields: [itemId], references: [id])
+  createdBy User @relation(fields: [createdById], references: [id])
+}
