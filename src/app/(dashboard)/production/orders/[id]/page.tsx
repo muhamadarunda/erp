@@ -20,7 +20,7 @@ export default async function ProductionOrderDetailPage({
       where: { id },
       include: {
         product: true,
-        createdBy: true,
+        createdBy: { select: { name: true } },
         materials: {
           include: { material: true },
           orderBy: { material: { sku: "asc" } },
@@ -33,11 +33,11 @@ export default async function ProductionOrderDetailPage({
           orderBy: { createdAt: "desc" },
         },
         productionLogs: {
-          include: { loggedBy: true },
+          include: { loggedBy: { select: { name: true } } },
           orderBy: { createdAt: "desc" },
         },
         qualityInspections: {
-          include: { inspectedBy: true },
+          include: { inspectedBy: { select: { name: true } } },
           orderBy: { createdAt: "desc" },
         },
       },

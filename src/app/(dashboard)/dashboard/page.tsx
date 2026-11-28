@@ -34,15 +34,17 @@ export default async function DashboardPage({
     allItems,
     pendingPRs,
     recentMovements,
-    productionLogs,
-    qualityInspections,
+    productionLogAgg,
+    qualityInspectionAgg,
   ] = await Promise.all([
     prisma.productionOrder.findMany({
       include: {
-        product: true,
-        materials: { include: { material: true } },
-        productionLogs: true,
-        qualityInspections: true,
+        product: { select: { name: true, unit: true } },
+        materials: { select: { materialId: true, requiredQuantity: true } },
+        productionLogs: { select: { quantityProduced: true } },
+        qualityInspections: {
+          select: { inspectedQuantity: true, passedQuantity: true },
+        },
       },
       orderBy: { createdAt: "desc" },
     }),
@@ -58,22 +60,28 @@ export default async function DashboardPage({
       },
       include: {
         supplier: true,
-        requestedBy: true,
-        productionOrder: true,
-        items: { include: { item: true } },
+        requestedBy: { select: { id: true, name: true, role: true } },
+        productionOrder: { select: { orderNumber: true } },
+        items: {
+          include: { item: { select: { name: true, unit: true } } },
+        },
       },
       orderBy: { createdAt: "desc" },
     }),
     prisma.inventoryTransaction.findMany({
       include: {
-        item: true,
-        createdBy: true,
+        item: { select: { name: true, unit: true } },
+        createdBy: { select: { id: true, name: true, role: true } },
       },
       orderBy: { createdAt: "desc" },
       take: 8,
     }),
-    prisma.productionLog.findMany(),
-    prisma.qualityInspection.findMany(),
+    prisma.productionLog.aggregate({
+      _sum: { quantityProduced: true },
+    }),
+    prisma.qualityInspection.aggregate({
+      _sum: { passedQuantity: true, inspectedQuantity: true },
+    }),
   ]);
 
   // 7 Required KPIs computed from database
@@ -129,10 +137,8 @@ export default async function DashboardPage({
     ["DRAFT", "SUBMITTED"].includes(pr.status)
   ).length;
 
-  const totalCompletedProductionQty = productionLogs.reduce(
-    (acc, l) => acc + l.quantityProduced,
-    0
-  );
+  const totalCompletedProductionQty =
+    productionLogAgg._sum.quantityProduced ?? 0;
 
   const waitingQCProductQty = allOrders
     .filter((o) => o.status === "WAITING_QC")
@@ -152,14 +158,8 @@ export default async function DashboardPage({
     .filter((i) => i.type === "FINISHED_GOOD")
     .reduce((acc, i) => acc + i.currentStock, 0);
 
-  const totalPassedQC = qualityInspections.reduce(
-    (acc, q) => acc + q.passedQuantity,
-    0
-  );
-  const totalInspectedQC = qualityInspections.reduce(
-    (acc, q) => acc + q.inspectedQuantity,
-    0
-  );
+  const totalPassedQC = qualityInspectionAgg._sum.passedQuantity ?? 0;
+  const totalInspectedQC = qualityInspectionAgg._sum.inspectedQuantity ?? 0;
   const passRate =
     totalInspectedQC > 0
       ? ((totalPassedQC / totalInspectedQC) * 100).toFixed(1)

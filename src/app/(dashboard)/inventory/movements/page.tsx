@@ -11,8 +11,8 @@ export default async function InventoryMovementsPage() {
 
   const movements = await prisma.inventoryTransaction.findMany({
     include: {
-      item: true,
-      createdBy: true,
+      item: { select: { sku: true, name: true, unit: true } },
+      createdBy: { select: { name: true, role: true } },
     },
     orderBy: { createdAt: "desc" },
   });

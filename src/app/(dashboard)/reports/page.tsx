@@ -15,7 +15,7 @@ export default async function ReportsPage() {
       prisma.productionOrder.findMany({
         include: {
           product: true,
-          createdBy: true,
+          createdBy: { select: { name: true } },
           productionLogs: true,
           qualityInspections: true,
         },
@@ -24,14 +24,14 @@ export default async function ReportsPage() {
       prisma.productionLog.findMany({
         include: {
           productionOrder: { include: { product: true } },
-          loggedBy: true,
+          loggedBy: { select: { name: true } },
         },
         orderBy: { productionDate: "desc" },
       }),
       prisma.qualityInspection.findMany({
         include: {
           productionOrder: { include: { product: true } },
-          inspectedBy: true,
+          inspectedBy: { select: { name: true } },
         },
         orderBy: { createdAt: "desc" },
       }),
@@ -39,7 +39,7 @@ export default async function ReportsPage() {
         include: {
           supplier: true,
           productionOrder: true,
-          requestedBy: true,
+          requestedBy: { select: { name: true } },
           items: { include: { item: true } },
         },
         orderBy: { createdAt: "desc" },

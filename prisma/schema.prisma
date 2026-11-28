@@ -60,6 +60,8 @@ model Item {
   productionOrders          ProductionOrder[]
   productionOrderMaterials  ProductionOrderMaterial[]
   inventoryTransactions     InventoryTransaction[]
+
+  @@index([type, isActive])
 }
 
 model BOMItem {
@@ -74,6 +76,7 @@ model BOMItem {
   material Item @relation("BOMMaterial", fields: [materialId], references: [id])
 
   @@unique([productId, materialId])
+  @@index([materialId])
 }
 
 model PurchaseRequest {
@@ -94,6 +97,10 @@ model PurchaseRequest {
   approvedBy      User?                 @relation("PRApprovedBy", fields: [approvedById], references: [id])
   items           PurchaseRequestItem[]
   goodsReceipts   GoodsReceipt[]
+
+  @@index([status, createdAt])
+  @@index([productionOrderId])
+  @@index([supplierId])
 }
 
 model PurchaseRequestItem {
@@ -106,6 +113,9 @@ model PurchaseRequestItem {
   purchaseRequest   PurchaseRequest    @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
   item              Item               @relation(fields: [itemId], references: [id])
   goodsReceiptItems GoodsReceiptItem[]
+
+  @@index([purchaseRequestId])
+  @@index([itemId])
 }
 
 model GoodsReceipt {
@@ -120,6 +130,8 @@ model GoodsReceipt {
   purchaseRequest PurchaseRequest    @relation(fields: [purchaseRequestId], references: [id])
   receivedBy      User               @relation(fields: [receivedById], references: [id])
   items           GoodsReceiptItem[]
+
+  @@index([purchaseRequestId, createdAt])
 }
 
 model GoodsReceiptItem {
@@ -132,6 +144,9 @@ model GoodsReceiptItem {
   goodsReceipt        GoodsReceipt        @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
   purchaseRequestItem PurchaseRequestItem @relation(fields: [purchaseRequestItemId], references: [id])
   item                Item                @relation(fields: [itemId], references: [id])
+
+  @@index([goodsReceiptId])
+  @@index([itemId])
 }
 
 model ProductionOrder {
@@ -152,6 +167,9 @@ model ProductionOrder {
   productionLogs     ProductionLog[]
   qualityInspections QualityInspection[]
   purchaseRequests   PurchaseRequest[]
+
+  @@index([status, createdAt])
+  @@index([productId])
 }
 
 model ProductionOrderMaterial {
@@ -166,6 +184,7 @@ model ProductionOrderMaterial {
   material        Item            @relation(fields: [materialId], references: [id])
 
   @@unique([productionOrderId, materialId])
+  @@index([materialId])
 }
 
 model ProductionLog {
@@ -180,6 +199,9 @@ model ProductionLog {
 
   productionOrder ProductionOrder @relation(fields: [productionOrderId], references: [id], onDelete: Cascade)
   loggedBy        User            @relation(fields: [loggedById], references: [id])
+
+  @@index([productionOrderId])
+  @@index([productionDate])
 }
 
 model QualityInspection {
@@ -194,6 +216,9 @@ model QualityInspection {
 
   productionOrder ProductionOrder @relation(fields: [productionOrderId], references: [id], onDelete: Cascade)
   inspectedBy     User            @relation(fields: [inspectedById], references: [id])
+
+  @@index([productionOrderId])
+  @@index([createdAt])
 }
 
 model InventoryTransaction {
@@ -210,4 +235,7 @@ model InventoryTransaction {
 
   item      Item @relation(fields: [itemId], references: [id])
   createdBy User @relation(fields: [createdById], references: [id])
+
+  @@index([itemId, createdAt])
+  @@index([createdAt])
 }

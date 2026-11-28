@@ -27,7 +27,7 @@ export default async function QCInspectionsPage() {
             productionLogs: true,
           },
         },
-        inspectedBy: true,
+        inspectedBy: { select: { name: true } },
       },
       orderBy: { createdAt: "desc" },
     }),

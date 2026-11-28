@@ -14,14 +14,14 @@ export default async function PurchaseRequestsPage() {
       include: {
         supplier: true,
         productionOrder: true,
-        requestedBy: true,
-        approvedBy: true,
+        requestedBy: { select: { name: true } },
+        approvedBy: { select: { name: true } },
         items: {
           include: { item: true },
         },
         goodsReceipts: {
           include: {
-            receivedBy: true,
+            receivedBy: { select: { name: true } },
             items: { include: { item: true } },
           },
           orderBy: { createdAt: "desc" },

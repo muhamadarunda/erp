@@ -13,7 +13,7 @@ export default async function ProductionOrdersPage() {
     prisma.productionOrder.findMany({
       include: {
         product: true,
-        createdBy: true,
+        createdBy: { select: { name: true } },
         materials: {
           include: { material: true },
         },
